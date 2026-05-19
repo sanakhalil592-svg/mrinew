@@ -10,6 +10,7 @@ import pydicom
 import vtk
 from vtk.util.numpy_support import numpy_to_vtk
 
+
 @dataclass
 class DicomVolume:
     image_data: vtk.vtkImageData
