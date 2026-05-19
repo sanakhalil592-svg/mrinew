@@ -1,0 +1,27 @@
+Subject: Updated MRI Viewer Repository and DICOM Loading Explanation
+
+Dear Professor Ha,
+
+Thank you for the detailed review. I have addressed the submission hygiene issues and updated the repository here:
+
+https://github.com/sanakhalil592-svg/MRI-Image-Analysis
+
+The sample data button now runs the helper from the repository root and writes to `data/sample_series`, so it does not depend on my local working directory. I also replaced the incorrect previous sample description with a generic public MR DICOM sample helper based on pydicom sample data. The leftover temporary scripts, copieda files, and logs have been removed, and the documentation has been updated to match the actual code structure and behavior. I also refactored the application to separate data processing from the GUI, and further modularized the GUI components: DICOM loading/sorting/volume construction is now in `src/mri_viewer/dicom_loader.py`, ROI statistics are in `src/mri_viewer/roi.py`, rendering managers are in `src/mri_viewer/managers.py`, state synchronization is in `src/mri_viewer/state.py`and `src/mri_viewer/main.py` serves as the PySide6 MainWindow entry point, `src/mri_viewer/utils.py`: VTK compatibility aur geometry helper functions
+ `src/mri_viewer/utils.py`: custom PySide6/VTK viewport aur transfer-function widgets
+
+
+My DICOM loading algorithm starts by recursively scanning the selected folder and reading candidate files with pydicom, using `force=True` so extensionless clinical exports can still be parsed. Files without pixel data, files that cannot be decoded, and known non-DICOM file types are skipped. For each valid 2D image frame, I store the decoded pixel array after applying `RescaleSlope` and `RescaleIntercept`, plus the relevant DICOM metadata used for component grouping, spatial sorting, and temporal sorting.
+
+For slice ordering, I do not rely on filenames, raw Z coordinate, or `InstanceNumber` as the primary order. I read `ImageOrientationPatient`, take the first three values as the row direction and the next three as the column direction, and compute the slice normal with a cross product. I then project each `ImagePositionPatient` onto that normal and sort slices by this physical position. This is important because the same code must handle axial, coronal, sagittal, and oblique acquisitions. I also map DICOM `PixelSpacing` correctly: row spacing maps to VTK Y spacing and column spacing maps to VTK X spacing. Slice spacing is estimated from adjacent physical slice positions when possible, with `SpacingBetweenSlices` or `SliceThickness` as fallbacks.
+
+For 4D Flow-style data, I first separate components using `SeriesInstanceUID`, `SeriesDescription`, `ImageType`, and `SequenceName`, so magnitude, phase/PCA, and velocity-like images are not mixed into the same volume. Within each component, I use a spatial-temporal pivot. The loader groups slices by physical slice location, sorts the images at each location by `TemporalPositionIdentifier`, `TriggerTime`, acquisition number, acquisition time, content time, frame index, and file index, then reconstructs each 3D time frame by taking the same temporal index from every slice location. This handles cases where trigger times have small jitter between slices or where temporal tags are incomplete.
+
+The main edge cases I considered are extensionless DICOM files, non-axial acquisition orientation, missing or imperfect temporal metadata, repeated slice locations over time, invalid or missing spacing values, mixed components in one folder, single-file multi-frame pixel arrays, and compressed pixel data. The current limitation is that compressed transfer syntaxes still require the correct pydicom pixel-data plugin in the environment, and the app displays phase/velocity-like components but does not yet perform quantitative VENC calibration or flow-rate measurement.
+
+To prevent the hygiene issues from recurring, I will use a fixed pre-submission checklist before pushing: start from a clean clone or fresh worktree, install dependencies, run `python -m compileall run.py download_sample.py check_dataset_compat.py src`, run `python download_sample.py`, validate `data/sample_series` with `check_dataset_compat.py`, launch the GUI, and confirm `git status --short` contains only intentional source or documentation changes. I also added ignore rules for local logs and copied scratch files.
+
+Regarding LLM use: I used LLM assistance for initial PySide6/VTK scaffolding ideas, refactoring support, and documentation drafts. I personally reviewed and corrected the DICOM geometry decisions, including PixelSpacing mapping, ImageOrientationPatient/ImagePositionPatient slice sorting, 4D spatial-temporal grouping, ROI coordinate conversion, and the final cleaned repository contents. I understand the code paths described above and can explain or modify them during the interview.
+
+Best regards,
+
+Sana Khalil

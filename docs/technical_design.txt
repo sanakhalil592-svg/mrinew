@@ -1,0 +1,57 @@
+# Technical Design
+
+## Module Boundaries
+
+The repository now separates the data-processing layer from the GUI layer:
+
+- `src/mri_viewer/dicom_loader.py` contains the DICOM study model, recursive scanning, component grouping, temporal grouping, physical slice sorting, affine construction, and `vtkImageData` volume construction.
+- `src/mri_viewer/roi.py` contains ROI coordinate conversion and NumPy voxel statistics.
+- `src/mri_viewer/main.py` contains the PySide6 MainWindow application entry point and UI layout.
+- `src/mri_viewer/managers.py` contains rendering managers for Volumes, MPR, Flow, and ROI.
+- `src/mri_viewer/state.py` contains global application state and cross-manager synchronization.
+- `src/mri_viewer/utils.py` contains VTK and geometry helper functions.
+- `src/mri_viewer/widgets.py` contains custom PySide6 rendering and transfer function widgets.
+ `src/mri_viewer/__init__.py`marks the package and lists the public modules.
+- `check_dataset_compat.py` imports the loader directly, so DICOM validation can run without importing or launching the GUI.
+
+## DICOM Loading Pipeline
+
+The loader builds a `StudyData` object from a selected folder:
+
+1. Recursively scan the folder and skip known non-DICOM suffixes, virtual environments, source files, logs, and metadata folders.
+2. Read candidates with `pydicom.dcmread(..., force=True)` to support extensionless clinical exports.
+3. Keep objects that contain `PixelData` and can be decoded into 2D pixel frames.
+4. Apply `RescaleSlope` and `RescaleIntercept` to produce float pixel values.
+5. Group frames into acquisition components using `SeriesInstanceUID`, `SeriesDescription`, `ImageType`, and `SequenceName`.
+6. Within each component, group items by physical slice location, sort each location temporally, then reconstruct each 3D time frame by taking the same temporal index from every spatial location.
+7. Convert each reconstructed frame into a `DicomVolume` containing `vtkImageData`, spacing, origin, dimensions, affine matrix, component role, and frame label.
+
+## Slice Ordering and Geometry
+
+The slice order is determined from DICOM patient-space geometry rather than filenames. The loader reads `ImageOrientationPatient`, treats the first three values as the row direction and the next three as the column direction, and computes the slice normal as `row x column`. Each `ImagePositionPatient` is projected onto that normal. Sorting by this projected scalar gives physical slice order for axial, coronal, sagittal, and oblique acquisitions.
+
+`PixelSpacing` is mapped according to the DICOM definition: `PixelSpacing[0]` is row spacing and maps to VTK Y spacing, while `PixelSpacing[1]` is column spacing and maps to VTK X spacing. Slice spacing is estimated from adjacent projected slice positions when multiple slices exist. If that is not possible, `SpacingBetweenSlices` and then `SliceThickness` are used as fallbacks.
+
+The loader stores the patient-space transform in two ways. For VTK 9 builds that support it, `vtkImageData.SetDirectionMatrix` receives the row, column, and slice-normal directions and the image origin is set to `ImagePositionPatient`. The same transform is also stored as a 4x4 affine matrix so ROI analysis and synchronization can use the identical IJK-to-LPS conversion path.
+
+## 4D Flow and Mixed Components
+
+4D Flow MRI folders can contain multiple components and multiple cardiac phases. The loader first separates components by series and descriptive metadata. Component roles are inferred from `ImageType`, `SeriesDescription`, and `SequenceName`, with labels such as magnitude, phase, velocity, or other.
+
+Temporal sorting uses a spatial-temporal pivot. Instead of directly grouping an entire folder by `TriggerTime` or `TemporalPositionIdentifier`, the loader first groups all slices by physical location. It then sorts the slices at each physical location by `TemporalPositionIdentifier`, `TriggerTime`, acquisition number, acquisition time, content time, frame index, and file index. The first item at every location becomes frame 0, the second item at every location becomes frame 1, and so on. This handles datasets where timing tags have small jitter across slices within the same cardiac phase.
+
+## Rendering and Interaction
+
+The GUI uses VTK viewers and mappers around the volumes produced by the loader:
+
+- `vtkResliceImageViewer` displays synchronized axial, coronal, and sagittal views.
+- `vtkSmartVolumeMapper` renders the active 3D frame and falls back to fixed-point ray casting if the smart mapper is unavailable.
+- The frame slider swaps the active `DicomVolume` while preserving the current synchronized IJK state.
+- Distance tools operate in VTK world coordinates, which correspond to DICOM LPS coordinates when direction matrices are available.
+- ROI statistics are computed in `roi.py` by converting display coordinates to world coordinates, then through the stored affine into IJK voxel bounds.
+
+## Known Boundaries
+
+- Compressed DICOM transfer syntaxes require the appropriate pydicom pixel-data plugins, such as GDCM or pylibjpeg, if the local environment cannot decode them natively.
+- Velocity calibration is not yet a quantitative flow-analysis tool. Phase and velocity-like components are detected and displayed, but VENC/private-tag calibration and flow-rate computation are future work.
+- Multi-component fusion rendering is not implemented; the viewer displays one selected component/frame at a time.

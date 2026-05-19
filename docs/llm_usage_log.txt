@@ -1,0 +1,35 @@
+# LLM Usage Log
+
+This project used LLM assistance for scaffolding, refactoring suggestions, and documentation drafts. The DICOM algorithm, coordinate-system choices, and final repository content were reviewed and corrected manually before submission.
+
+## Representative Prompts
+
+1. "Create a PySide6 and VTK desktop layout with axial, coronal, sagittal, and 3D panes."
+2. "How should DICOM PixelSpacing, ImageOrientationPatient, and ImagePositionPatient be mapped into a VTK image?"
+3. "Show a Python pydicom example for recursively reading extensionless DICOM files."
+4. "How can 4D Flow MRI slices be grouped when both slice position and time phase vary?"
+5. "How do I connect vtkResliceImageViewer callbacks to Qt sliders?"
+6. "How can a rectangular ROI in a VTK view be converted back to IJK voxel coordinates?"
+7. "Draft a concise technical design document for a DICOM MPR viewer."
+
+## Corrections Made After LLM Assistance
+
+### DICOM Geometry
+
+An early LLM draft treated the array Z index as the slice order and did not reliably account for non-axial acquisitions. I corrected this by computing the row and column direction cosines from `ImageOrientationPatient`, deriving the slice normal, and sorting by the projection of `ImagePositionPatient` onto that normal.
+
+### Pixel Spacing
+
+An early draft mapped `PixelSpacing[0]` to the VTK X axis. I corrected the mapping because DICOM defines `PixelSpacing[0]` as row spacing and `PixelSpacing[1]` as column spacing. The loader now maps them to `(column_spacing, row_spacing, slice_spacing)`.
+
+### 4D Grouping
+
+A naive version grouped entire volumes directly by `TemporalPositionIdentifier` or exact `TriggerTime`. That can fail when a scanner repeats a temporal identifier or when trigger times differ slightly between slices in the same cardiac phase. I replaced it with the current spatial-temporal pivot: group by physical slice location first, sort each location by temporal metadata, then reconstruct each time frame across all locations.
+
+### ROI Coordinates
+
+An early ROI approach used widget-normalized coordinates directly. I corrected this by converting display coordinates to world coordinates with the active renderer and then using the DICOM affine to convert world coordinates into IJK voxel bounds before calculating NumPy statistics.
+
+### Submission Hygiene
+
+LLM-assisted experimentation produced temporary scripts, copied source files, and log files during development. Those have been removed from the cleaned repository, and the README now includes a verification checklist to catch the same issue before future pushes.

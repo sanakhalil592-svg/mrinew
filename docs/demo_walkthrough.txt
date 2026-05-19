@@ -1,0 +1,25 @@
+# Demo Walkthrough
+
+## 1. Project Intro
+
+"This is a Python-based MRI viewer built with PySide6, VTK, pydicom, and NumPy. The focus is DICOM geometry correctness for MPR, 3D rendering, and 4D Flow-style time-resolved MRI folders."
+
+## 2. Data Loading
+
+"The DICOM loader is separated from the GUI. It recursively reads candidate DICOM files, separates components, sorts slices using ImageOrientationPatient and ImagePositionPatient, and reconstructs temporal frames using a spatial-temporal pivot."
+
+## 3. MPR Navigation
+
+"The axial, coronal, and sagittal panes share one active IJK position. Moving a slider or cursor updates the other panes and the 3D marker through the same DICOM affine."
+
+## 4. 4D and Components
+
+"For mixed 4D folders, the component menu switches between magnitude, phase/PCA, and velocity-like components. The frame slider and Play button navigate through the temporal dimension."
+
+## 5. Tools and 3D
+
+"The distance tool works in physical world coordinates, and the rectangular ROI tool converts the selected screen region back into IJK voxel bounds for min, max, mean, and standard deviation. The 3D pane uses VTK smart volume rendering with transfer-function presets."
+
+## 6. Verification
+
+"Before submission I use the sample data helper, the headless compatibility checker, and a clean-clone checklist so leftover scripts, broken paths, or private dataset assumptions do not enter the repository."

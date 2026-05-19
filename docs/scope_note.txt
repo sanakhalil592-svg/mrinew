@@ -1,0 +1,26 @@
+# Scope Note
+
+## Implemented
+
+- DICOM folder loading through `src/mri_viewer/dicom_loader.py`.
+- Extensionless DICOM candidate parsing with pydicom.
+- Orientation-aware physical slice sorting using `ImageOrientationPatient` and `ImagePositionPatient`.
+- Correct row/column `PixelSpacing` mapping into VTK spacing.
+- Multi-component grouping for magnitude, phase/PCA, velocity-like, and other series.
+- Spatial-temporal 4D frame reconstruction for folders with repeated slice locations across time.
+- Synchronized axial, coronal, sagittal, and 3D views.
+- Window/level controls, cine playback, distance measurement, and rectangular ROI statistics.
+- Background loading through a Qt worker thread for GUI responsiveness.
+- Headless validation through `check_dataset_compat.py`.
+- Root-relative sample preparation helper using public MR DICOM examples from pydicom.
+
+## Not Included
+
+- Clinical DICOM data is not committed to the repository.
+- The public sample helper is for smoke testing the load path, not for demonstrating a complete 4D Flow clinical study.
+- Quantitative 4D Flow velocity calibration, VENC handling, vessel segmentation, and flow-rate measurements are future work.
+- Simultaneous magnitude/velocity fusion rendering is future work; the current GUI displays one selected component and frame at a time.
+
+## Submission Hygiene Policy
+
+Temporary scripts, logs, copied source files, and private datasets should not be committed. Before pushing, run the verification checklist in `README.md` from a clean clone or fresh worktree, confirm `git status --short` contains only intentional source/documentation changes, and verify that the sample helper and validator work with repository-relative paths.

@@ -1,0 +1,30 @@
+# Dataset Guide
+
+## Public Sample Data
+
+This repository does not include clinical MRI data. Use the sample helper for a small public MR smoke test:
+
+```bash
+python download_sample.py
+```
+
+The script writes DICOM files to `data/sample_series`. The GUI button **Prepare Sample Data** runs this same script from the repository root, so it works regardless of the current working directory used to launch the app.
+
+## External Clinical Data
+
+To load a clinical dataset:
+
+1. Extract the DICOM folder outside the repository or under a git-ignored `data/` folder.
+2. Start the app with `python run.py`.
+3. Click **Load DICOM Folder** and select the folder that contains the DICOM files or subfolders.
+4. For 4D Flow-style folders, use the component selector to switch between magnitude, phase/PCA, or velocity-like series, and use the frame slider for temporal navigation.
+
+Before recording a demo or submitting results, validate the folder headlessly:
+
+```bash
+python check_dataset_compat.py "D:/path/to/dicom/folder"
+```
+
+## What the Validator Checks
+
+The validator imports only the DICOM loader. It reports detected components, frame counts, image dimensions, spacing, origin, and whether native VTK direction matrices are active. This provides a quick check that the folder can be parsed without launching the GUI.
